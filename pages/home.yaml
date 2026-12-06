@@ -10,8 +10,9 @@ interface_views:
       - {page: new-challenge, label: "Challenge a player", when: "viewer != null"}
       - {page: new-game, label: "Play against yourself", when: "viewer != null"}
       - {page: games, label: "Games"}
-  - type: list
+  - component: table
     title: Latest games
     data: {class: Game, order: "id desc", limit: 10}
-    fields: [white_id, black_id, status, turn, move_count]
+    slots: {columns: [white_id, black_id, status, turn, move_count]}
+    may: [open]
     empty: "No games yet."

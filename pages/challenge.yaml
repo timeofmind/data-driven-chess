@@ -3,10 +3,10 @@ title: "{record._title}"
 record: {class: Challenge, id: id}
 default_for: Challenge
 interface_views:
-  - type: detail
-    fields: [from_id, to_id, mode, colour, time_control, status]
+  - component: detail
+    slots: {fields: [from_id, to_id, mode, colour, time_control, status]}
     live: {push: [answer, withdrawn]}
-    actions: [{delete: {then: {page: challenges}}}]
+    may: [{delete: {then: {page: challenges}}}]
   - type: form
     name: answer
     title: "Your answer"
@@ -23,10 +23,11 @@ interface_views:
     intro: "Take the challenge back before it is answered."
     fields: [withdrawn]
     submit: "Withdraw"
-  - type: list
+  - component: table
     name: games
     title: "The game"
     data: {class: Game, where: "challenge_id == record.id", order: "id desc"}
-    fields: [white_id, black_id, mode, status, turn, move_count]
+    slots: {columns: [white_id, black_id, mode, status, turn, move_count]}
+    may: [open]
     live: push
     empty: "{if(record.answer == 'accepted', 'Starting…', if(record.answer == 'declined', 'Declined.', if(record.withdrawn, 'Withdrawn.', 'Not answered yet — the game appears here the moment it is accepted.')))}"

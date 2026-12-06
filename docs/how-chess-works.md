@@ -94,26 +94,23 @@ once both players' boards have reported it; a game played from one browser ends 
 one report. The game then shows its result and how it ended, the PGN its score, and no
 more moves are accepted.
 
-**A draw.** *Offer a draw* under the board makes an offer the other player sees at once;
-they accept by offering the same, and the game is drawn. Open your offer in the list to
-withdraw it. From one browser, *Agree a draw* ends the game as a draw at once.
+**A draw, and resigning.** *Offer Draw* beside the board makes an offer the other player
+sees at once: their button turns to *Accept Draw*, and pressing it draws the game. Open
+your offer in the messages under the buttons (the › at its end) to withdraw it; their
+button turns back. From one browser, *Offer Draw* ends the game as a draw at once.
+*Resign* opens a second button, *Really resign*, which ends the game as your loss.
 
 **Your games.** Your name at the top opens your page, with every game you are in;
 *Challenges* lists those made to you, waiting, and your own with their state.
 
-**The coach.** On a wide screen the game's details sit to the left of the board and the
-coach's box to its right: one line from Claude on your latest move, arriving a moment
-after you make it, and replaced when your next move is answered (in a game played from one
-account, or when you are only watching, the box follows the latest move of either side).
-The server sends every recorded move, with the game so far, to a language model through
-the framework's `llm` listener and writes the answer back onto the move; the box is pushed
-to your page as the answer lands. The coach sees the moves, never your board, and nothing
-it says changes the game. On a phone the page is one column and the coach is left out.
+**The page.** On a wide screen the game's details sit to the left of the board, and the
+moves, the draw and resign buttons and the players' messages to its right; on a phone the
+page is one column.
 
 ## Why it is built this way
 
-Nothing here is programmed. The board is the framework's *grid* interface view, the
-same one that draws a calendar as a grid of days; a chess board is a grid of `a`–`h`
+Nothing here is programmed. The board is the framework's *board* component, the
+same one a calendar is made of (a board whose cells are days); a chess board is its cells `a`–`h`
 by `8`–`1`. Each piece is a record with a `square`; dragging it writes that square.
 The data model then decides: its *checks* say what a legal move is (counting the
 pieces between the two squares, and what stands on the destination), and its
@@ -153,13 +150,16 @@ would be the one moving). The server never searches for a mate; it only checks a
 The push is the framework's: a view that says `live: push` in the page file is
 followed by the page's event stream, and the server sends it every change — on any
 node of the cluster — to the records the view shows that the viewer may read, with the
-fields the view names. The clocks read the game's clock fields from that push.
+fields the view names. The clocks are two fields of the game drawn as countdowns by the
+framework: the side to move counts down to the server's moment, the other stands still.
 
 The hints when you lift a piece are the one piece of code in the app:
-`theme/static/chess.js`, a short script on the framework's client library. It reads
+`theme/static/app.js`, a short script on the framework's client library. It reads
 the pieces the board already shows, works out reach and attack in the browser, and
-colours squares and refuses a king's drop on an attacked square. It cannot write
-anything and the model never relies on it. The rule is one check on the moving piece:
+colours squares and refuses a king's drop on an attacked square. The one thing it writes
+is a verdict — a claim the server checks — and the model never relies on it. What is not chess it leaves to
+the framework: the pieces and the game's record come typed from the page's views, the
+clocks are its countdowns, and the verdict goes through its API client. The rule is one check on the moving piece:
 *after this move, no enemy piece attacks my king's square*. A check is a condition on
 the position the move would leave, so it covers moving into check, uncovering it and
 staying in it with one sentence. What makes it answerable is that the position after

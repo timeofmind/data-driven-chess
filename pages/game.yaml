@@ -2,91 +2,137 @@ path: /games/{id}
 title: "{record._title}"
 record: {class: Game, id: id}
 default_for: Game
-# The theme's game.html lays the views out: the game's details on the left, the
-# board in the middle, the coach's box on the right (desktop); one column on a
-# phone, without the coach.
-template: game.html
+# Three columns on a wide screen: the game's details on the left; the board in the
+# middle under its clocks (two fields of the game drawn as countdowns); on the right
+# the PGN, the draw button and Resign, then the messages. Below them the
+# moves and the taken pieces. No head: the details name the game, and nothing is written
+# above the board. One column on a phone (a row stacks). The game view
+# is the record for app.js, never drawn.
+arrange:
+  - row:
+      name: game_layout
+      widths: [17rem, 1, 26rem]
+      align: start
+      items:
+        - info
+        - stack: {name: game_centre, items: [clocks, board]}
+        - stack:
+            name: game_right
+            items:
+              - pgn
+              - row: {name: game_buttons, justify: center, align: center, widths: [auto, auto, auto], items: [offer, accept, resign]}
+              - offers
+  - row: {name: game_below, items: [moves, taken]}
+  - how
+  - game
 interface_views:
-  - type: detail
+  - component: detail
     name: info
-    fields: [white_id, black_id, mode, time_control, turn, check, white_castled, black_castled, status, result, ended_by, ended_move, move_count, last_move, created_at]
-    # Pushed to the browser as the game changes: the clocks read these fields from the push
-    # (due_ms: when the side to move runs out, by the server's clock — the browsers count down to it).
-    live: {push: [turn, check, status, winner, result, ended_by, ended_move, move_count, last_move, pgn, white_ms, black_ms, last_move_ms, due_ms, ep_file, ep_rank]}
-  - type: grid
+    slots: {fields: [white_id, black_id, mode, time_control, turn, check, white_castled, black_castled, status, result, ended_by, ended_move, move_count, last_move, created_at]}
+    live: push
+  # The clocks: each side's time as a countdown, the framework's. The side to move has a
+  # moment (white_ends_ms / black_ends_ms: the server's due_ms) and counts down to it by the
+  # server's clock; the other stands still at what it had left. Nothing here ends a game:
+  # the model's timed trigger does. Left out of a game with no clock.
+  - component: detail
+    name: clocks
+    when: "record.initial_ms != null"
+    surface: none
+    style: plain
+    slots:
+      fields:
+        - {field: white_ends_ms, as: countdown, stopped: white_left}
+        - {field: black_ends_ms, as: countdown, stopped: black_left}
+    live: push
+  # The game's record for the app's script (theme/static/app.js), typed and never drawn:
+  # whose turn it is, how it ended, the clocks (due_ms: when the side to move runs out, by
+  # the server's clock — the browsers count down to it) and the square a pawn may be taken
+  # on in passing. It follows the game by push like the views that show it.
+  - component: table
+    name: game
+    data: {class: Game, where: "id == record.id"}
+    slots: {columns: [status]}
+    carries: [turn, winner, ended_by, white_id, black_id, ep_file, ep_rank]
+    draw: none
+    live: push
+  - component: board
     name: board
     columns: [a, b, c, d, e, f, g, h]
     rows: [8, 7, 6, 5, 4, 3, 2, 1]
     flip: "record.mode == 'remote' and viewer.id == record.black_id"   # black sees the board from its side
     live: {push: true, every: 30}   # the other side's move is pushed; a slow redraw underneath, in case
-    show:
+    data:
       - class: Piece
         where: "game_id == record.id and captured == false"
-        at: square
-        text: "{glyph}"
-        colour_by: colour
-        drag: true
+        slots: {cell: square, text: "{glyph}", colour: colour}
+        carries: [kind]   # the script reads what a piece is from its record, not its glyph
+        may: [move]
         link: {page: game, id: record.id}
-  # Messages, its own box on the right (theme/game.html), apart from the coach's: what the players
-  # said to each other by their verdicts — a draw offered, a mate claimed — and the one
-  # draw button: Offer Draw, or Accept Draw once the other side has offered (accepting
-  # is offering the same; the game is drawn on the second) beside Resign. A player who has
-  # offered sees no draw button until the offer is withdrawn (its line opens it) or answered.
-  - type: list
+  # Messages, its own box on the right (the page's arrange): what the players
+  # said to each other by their verdicts — a draw offered, a mate claimed. A line opens its
+  # verdict, where the player who said it may take it back (an offer withdrawn).
+  - component: thread
     name: offers
     data: {class: Verdict, where: "game_id == record.id", order: "id asc"}
-    fields: [player_id, said]
-    style: tail   # one height, the newest lines on its floor (chess.css lets it fill the column)
+    slots: {author: player_id, text: said}
+    may: [open]
+    style: tail   # one height, the newest lines on its floor (app.css lets it fill the column)
     live: push
     empty: "messages"
-  - type: form
-    name: offer
-    creates: Verdict
-    when: "viewer != null and record.status == 'playing' and (viewer.id == record.white_id or (record.mode == 'remote' and viewer.id == record.black_id)) and if(viewer.id == record.white_id, record.white_offers.count, record.black_offers.count) == 0"
-    fields: []
-    set: {game_id: record.id, result: "'draw'", ended_by: "'agreed'"}
-    submit: "{if(record.mode == 'remote' and if(viewer.id == record.white_id, record.black_offers.count, record.white_offers.count) > 0, 'Accept Draw', 'Offer Draw')}"
-    then: {page: game, id: record.id}
-  # Resign: a verdict that ends the game at once, the resigning side's loss (chess.js asks
-  # twice). Remotely the viewer resigns their own side; from one browser, the side to move.
+  # Resign: a verdict that ends the game at once, the resigning side's loss. It asks twice:
+  # the form is shown closed, as a Resign button that opens the one that resigns
+  # (collapsed). Remotely the viewer resigns their own side; from one browser, the side to move.
+  # It comes before the draw button here, though app.css shows it after: a button the page
+  # is given later is put beside the view before it in this file, and Resign is the one
+  # that is there for as long as the game is played.
   - type: form
     name: resign
+    title: Resign
     creates: Verdict
     when: "viewer != null and record.status == 'playing' and (viewer.id == record.white_id or (record.mode == 'remote' and viewer.id == record.black_id))"
     fields: []
     set: {game_id: record.id, result: "if(record.mode == 'remote', if(viewer.id == record.white_id, 'black_wins', 'white_wins'), if(record.turn == 'white', 'black_wins', 'white_wins'))", ended_by: "'resigned'"}
-    submit: Resign
+    submit: Really resign
+    collapsed: true
+    then: {page: game, id: record.id}
+  # The one draw button, two forms of which a player sees at most one: Offer Draw, or — in a
+  # remote game, once the other side has offered — Accept Draw (accepting is offering the
+  # same; the game is drawn on the second). A player who has offered sees neither until the
+  # offer is withdrawn or answered. app.js asks for these again when a verdict is pushed,
+  # so the button follows the other side's offer (a form is never live by itself).
+  - type: form
+    name: offer
+    creates: Verdict
+    when: "viewer != null and record.status == 'playing' and (viewer.id == record.white_id or (record.mode == 'remote' and viewer.id == record.black_id)) and if(viewer.id == record.white_id, record.white_offers.count, record.black_offers.count) == 0 and (record.mode != 'remote' or if(viewer.id == record.white_id, record.black_offers.count, record.white_offers.count) == 0)"
+    fields: []
+    set: {game_id: record.id, result: "'draw'", ended_by: "'agreed'"}
+    submit: Offer Draw
+    then: {page: game, id: record.id}
+  - type: form
+    name: accept
+    creates: Verdict
+    when: "viewer != null and record.status == 'playing' and record.mode == 'remote' and (viewer.id == record.white_id or viewer.id == record.black_id) and if(viewer.id == record.white_id, record.white_offers.count, record.black_offers.count) == 0 and if(viewer.id == record.white_id, record.black_offers.count, record.white_offers.count) > 0"
+    fields: []
+    set: {game_id: record.id, result: "'draw'", ended_by: "'agreed'"}
+    submit: Accept Draw
     then: {page: game, id: record.id}
   - type: text
     name: pgn
     title: Moves
     text: "{if(record.pgn == null, 'No move yet.', record.pgn)}"
-    style: tail   # a box of one height: the last moves that fit (chess.css sets the height)
+    style: tail   # a box of one height: the last moves that fit (app.css sets the height)
     live: push
-  - type: list
+  - component: table
     name: moves
-    data: {class: Move, where: "game_id == record.id", order: "number asc"}
-    fields: [number, colour, piece, from_square, to_square, san, took, left]
-    page_size: 200
+    data: {class: Move, where: "game_id == record.id", order: "number asc", page_size: 200}
+    slots: {columns: [number, colour, piece, from_square, to_square, san, took, left]}
     empty: "No move yet."
     live: push
-  # One box, one comment: the coach's line on the viewer's latest move (in a remote game,
-  # the moves of the viewer's colour; in a game played from one account, or for a
-  # spectator, the latest move of either side). Each answer replaces the one before,
-  # by push. chess.css draws the box.
-  - type: list
-    name: coach
-    title: "The coach says"
-    data: {class: Move, where: "game_id == record.id and ai_status == 'answered' and (record.mode != 'remote' or viewer == null or (viewer.id != record.white_id and viewer.id != record.black_id) or colour == if(viewer.id == record.white_id, 'white', 'black'))", order: "number desc"}
-    fields: [ai_response]
-    page_size: 1
-    empty: "The coach is watching. A comment follows your move."
-    live: push
-  - type: list
+  - component: table
     name: taken
     title: Taken
     data: {class: Piece, where: "game_id == record.id and captured == true", order: "id asc"}
-    fields: [colour, kind]
+    slots: {columns: [colour, kind]}
     empty: "No piece has been taken yet."
     live: push
   - type: text
@@ -102,4 +148,3 @@ interface_views:
       - "Every change to the game is pushed to this page as it happens (the page keeps an event stream open): the other side's move lands on your board the moment the server has it, and the clocks take their time from the push."
       - "The game lives in memory on every node, fed by the change log — nothing of it is written to a database. The players are."
       - "En passant: the game remembers the square a pawn's two-square step skipped, for the next move only; a pawn beside it may capture onto that square, and a trigger takes the pawn that passed."
-      - "The coach: each move flows to an llm listener as well as the board, which asks Claude for one line about it (the game's PGN and the move) and writes the answer back onto the move; the box beside the board shows the line on your latest move, each answer replacing the last as it is pushed. The server plays no part in what is said."

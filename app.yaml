@@ -16,3 +16,10 @@ signup:
 password_reset: {class: PasswordReset, expires: 1h}
 
 nav: [games, challenges, new-game]
+
+# The frame is the framework's: a top bar with the name, the menu and the account, and a
+# footer. The theme adds only its stylesheet and script (theme/static/app.css, app.js).
+layout:
+  shell: top_bar
+  regions:
+    footer: [{part: chess_footer}]   # theme/parts/chess_footer.html: the links need the app's base path

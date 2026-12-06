@@ -46,7 +46,6 @@ http://:{$CHESS_PORT:8110} {
 			node     n1 127.0.0.1:9111
 			node     n2 127.0.0.1:9112
 			certs    /etc/chess/cluster
-			replicas 2
 		}
 	}
 	respond 404

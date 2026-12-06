@@ -157,6 +157,14 @@ classes:
       # the timed trigger below on every save of the game (so every move moves
       # it), and pushed to the browsers, whose clocks count down to it.
       - {name: due_ms, type: integer, read_only: true, label: "Flag falls at (ms)", description: "The moment the side to move runs out of time, in milliseconds since 1970; blank without a clock or once the game is over"}
+    computed:
+      # The two clocks as the page shows them (as: countdown): the side to move has the
+      # moment its time runs out — the timed trigger's own due_ms — and the other side
+      # what it had left when it last moved (its starting time until then), in seconds.
+      - {name: white_ends_ms, label: "White", expr: "if(status == 'playing' and turn == 'white', due_ms, null)"}
+      - {name: black_ends_ms, label: "Black", expr: "if(status == 'playing' and turn == 'black', due_ms, null)"}
+      - {name: white_left, label: "White's time left (s)", expr: "if(white_ms == null, initial_ms, white_ms) / 1000"}
+      - {name: black_left, label: "Black's time left (s)", expr: "if(black_ms == null, initial_ms, black_ms) / 1000"}
     relationships:
       belongs_to:
         # A player who leaves takes their games with them (and the pieces, moves and verdicts with the game).
@@ -273,7 +281,9 @@ classes:
         - {target: Player, via: owner_id, name: owner, link: readable, on_delete: cascade}
       has_many:
         # The pieces on this piece's square, other than itself.
-        - {target: Piece, name: victims, match: {game_id: game_id, square: square}, where: "id != self.id and captured == false and colour != self.colour"}
+        # (bounded: the three relationships a trigger writes across — victims, castle_rook,
+        # ep_victims — match within one game, so they reach its 32 pieces at most.)
+        - {target: Piece, name: victims, bounded: true, match: {game_id: game_id, square: square}, where: "id != self.id and captured == false and colour != self.colour"}
         - {target: Piece, name: own_here, match: {game_id: game_id, square: square}, where: "id != self.id and captured == false and colour == self.colour"}
         - {target: Piece, name: king_victims, match: {game_id: game_id, square: square}, where: "id != self.id and captured == false and colour != self.colour and kind == 'king'"}
         # The pieces strictly between this piece and the king square of the piece
@@ -300,7 +310,7 @@ classes:
         - {target: Piece, name: discovered, match: {game_id: game_id},
            where: "id != self.id and captured == false and colour == self.colour and (((kind == 'rook' or kind == 'queen') and (rank == self.ek_rank or file == self.ek_file) or (kind == 'bishop' or kind == 'queen') and (diag_a == self.ek_diag_a or diag_b == self.ek_diag_b)) and between_ek_of.count == 0 and not ((rank == self.ek_rank and self.rank == rank and (file - self.file) * (self.ek_file - self.file) < 0) or (file == self.ek_file and self.file == file and (rank - self.rank) * (self.ek_rank - self.rank) < 0) or (diag_a == self.ek_diag_a and self.diag_a == diag_a and (file - self.file) * (self.ek_file - self.file) < 0) or (diag_b == self.ek_diag_b and self.diag_b == diag_b and (file - self.file) * (self.ek_file - self.file) < 0)))"}
         # Castling: the unmoved rook in the corner the king castles toward.
-        - {target: Piece, name: castle_rook, match: {game_id: game_id},
+        - {target: Piece, name: castle_rook, bounded: true, match: {game_id: game_id},
            where: "kind == 'rook' and colour == self.colour and captured == false and moves_made == 0 and rank == self.rank and file == if(self.file == 7, 8, 1)"}
         # Pieces on the rank between the king's first square and that rook.
         - {target: Piece, name: between_castle, match: {game_id: game_id},
@@ -332,7 +342,7 @@ classes:
            where: "id != self.id and captured == false and not (kind == 'king' and colour == outer.loser) and file >= min(self.file, (outer.lk_file - 1)) and file <= max(self.file, (outer.lk_file - 1)) and rank >= min(self.rank, (outer.lk_rank + 1)) and rank <= max(self.rank, (outer.lk_rank + 1)) and (file != self.file or rank != self.rank) and (file != (outer.lk_file - 1) or rank != (outer.lk_rank + 1)) and ((rank == self.rank and self.rank == (outer.lk_rank + 1)) or (file == self.file and self.file == (outer.lk_file - 1)) or (file - rank == self.file - self.rank and self.file - self.rank == (outer.lk_file - 1) - (outer.lk_rank + 1)) or (file + rank == self.file + self.rank and self.file + self.rank == (outer.lk_file - 1) + (outer.lk_rank + 1)))"}
         # En passant: the pawn that just passed this one — beside its old square,
         # on the file it captures onto (the capture square itself is empty).
-        - {target: Piece, name: ep_victims, match: {game_id: game_id},
+        - {target: Piece, name: ep_victims, bounded: true, match: {game_id: game_id},
            where: "id != self.id and captured == false and colour != self.colour and kind == 'pawn' and file == self.file and rank == self.from_rank"}
         # Pieces on the line of the last move, strictly between its squares.
         - {target: Piece, name: blockers, match: {game_id: game_id},

@@ -1,0 +1,129 @@
+/* The board: the framework's board with a chess look, and large pieces. The rules name the
+   view, so they weigh what the framework's own rules for a board of pieces do and, coming
+   after them, win. */
+.view[data-view="board"] .grid { max-width: 38rem; }
+.view[data-view="board"] .grid.headed .cell { background: #f0d9b5; border-color: #b58863; }
+.view[data-view="board"] .grid.headed .cell.dark { background: #b58863; }
+.view[data-view="board"] .grid.headed .cell.drop { background: #cdd26a; outline-color: #5a7a2a; }
+.view[data-view="board"] .grid.headed .grid-head div, .view[data-view="board"] .grid.headed .grid-rowhead { background: var(--surface); }
+.view[data-view="board"] .grid.headed .item { font-size: 2.6rem; color: #111; }
+.view[data-view="board"] .grid.headed .item.colour-white { color: #fff; text-shadow: 0 0 2px #000, 0 0 1px #000, 0 1px 2px rgba(0,0,0,.6); }
+.view[data-view="board"] .grid.headed .item.colour-black { text-shadow: 0 0 1px #fff; }
+.view[data-view="board"] .grid.headed .item:hover { filter: none; transform: scale(1.08); }
+.view[data-view="board"] .grid.headed .cell > .add { display: none; }
+@media (max-width: 600px) { .view[data-view="board"] .grid.headed .item { font-size: 1.7rem; } }
+
+/* app.js: on picking up a piece, where it may go (dot), capture (ring), and
+   for a king the squares under attack (red); a king in check; the note above. */
+.view[data-view="board"] .grid.headed .cell.from { box-shadow: inset 0 0 0 3px #5a7a2a; }
+.view[data-view="board"] .grid.headed .cell.legal { background-image: radial-gradient(circle, rgba(30, 90, 40, .45) 20%, transparent 23%); }
+.view[data-view="board"] .grid.headed .cell.capture { background-image: radial-gradient(circle, transparent 62%, rgba(30, 90, 40, .5) 65%); }
+.view[data-view="board"] .grid.headed .cell.unsafe { background-image: radial-gradient(circle, rgba(200, 30, 30, .6) 20%, transparent 23%); }
+.view[data-view="board"] .grid.headed .cell.capture.unsafe { background-image: radial-gradient(circle, transparent 62%, rgba(200, 30, 30, .6) 65%); }
+.view[data-view="board"] .grid.headed .cell.in-check { box-shadow: inset 0 0 0 4px #c62828; }
+/* The board's status line (the framework's, above the grid: what was moved where, or why a
+   move was refused) also carries the board's own word — check, checkmate, stalemate, a king
+   kept off an attacked square — which app.js writes into it, in red. On the game page the
+   line keeps its place and its one line's height whether it says anything or not, so the
+   board under it never moves. */
+.grid-status .chess-note { font-weight: 700; color: #c62828; }
+.grid-status .chess-note::before { content: " "; }
+
+/* The clocks above the board: the game's two countdowns (the view "clocks", a record's two
+   fields drawn by the framework), each set as a clock's face. The side to move is the
+   running one; a side with nothing left has lost on time. */
+[data-view="clocks"] .page-head { display: none; }
+[data-view="clocks"] .fields { display: flex; flex-wrap: nowrap; gap: .75rem; margin: 0 0 .5rem; }
+[data-view="clocks"] .fields > .f { flex: 1 1 8rem; display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; padding: .2rem .7rem; border: 2px solid #b58863; border-radius: .4rem; background: #f0d9b5; color: #111; }
+.view.detail.plain[data-view="clocks"] .fields dt { color: #111; font-size: 1rem; }
+.view.detail.plain[data-view="clocks"] .fields dt::after { content: none; }
+[data-view="clocks"] .f:has([data-dd-field="white_ends_ms"]) dt::before { content: "♔ "; }
+[data-view="clocks"] .f:has([data-dd-field="black_ends_ms"]) dt::before { content: "♚ "; }
+.view.detail.plain[data-view="clocks"] .fields dd { color: #111; }
+[data-view="clocks"] .dd-countdown { font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+[data-view="clocks"] .f:has([data-dd-state="running"]) { border-color: #5a7a2a; background: #e4ecc7; }
+[data-view="clocks"] [data-dd-state="running"] { color: #2f4f10; }
+[data-view="clocks"] .f:has([data-dd-state="ended"]) { border-color: #c62828; background: #f8d7d7; }
+[data-view="clocks"] [data-dd-state="ended"] { color: #c62828; }
+[data-view="clocks"] [data-dd-state="ended"]::before { content: "⚑ "; font-size: .9rem; }
+
+/* The game page (the arrange of pages/game.yaml, whose items these rules name): three columns on a wide screen — details left,
+   board centre, the moves, the buttons and the messages right. The board is the page: nothing is written
+   above it (no heading, legend, intro or drag hint), the side columns are kept narrow,
+   and the board takes the width left to it, up to what the viewport's height allows
+   with the page's bar, the clocks and the status line above it (--board-above: their
+   height together), so the whole board is on the screen; its pieces are sized from the
+   board's width. The details on the left keep to the viewport too: a field is one line,
+   its name beside its value, set smaller on a short screen. One column on a phone. */
+[data-dd-item="game_centre"] { min-width: 0; display: flex; flex-direction: column; align-items: center; }
+[data-dd-item="game_centre"] > *, [data-dd-item="game_centre"] .view.grid-view { width: 100%; margin-top: 0; }
+[data-dd-item="game_centre"] .grid-view .card-head, [data-dd-item="game_centre"] .grid-view > p.muted, [data-dd-item="game_centre"] .grid-hint { display: none; }
+[data-dd-item="game_layout"] { --board-above: 14rem; }
+[data-dd-item="game_centre"] .grid-view .grid, [data-dd-item="game_centre"] [data-view="clocks"], [data-dd-item="game_centre"] .grid-status { width: 100%; max-width: min(100%, max(15rem, calc(100dvh - var(--board-above)))); margin-inline: auto; box-sizing: border-box; }
+[data-dd-item="game_centre"] .grid-view .grid { container-type: inline-size; }
+[data-dd-item="game_centre"] .view[data-view="board"] .grid.headed .item { font-size: 8.8cqw; }
+[data-dd-item="game_centre"] .grid-status { display: block; min-height: 2.25rem; margin-bottom: .5rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-dd-item="game_centre"] .grid-status[hidden] { visibility: hidden; }
+/* The details: the game's name, then its fields one to a line. */
+[data-dd-item="info"] { position: sticky; top: 1rem; max-height: calc(100dvh - 7rem); overflow-y: auto; font-size: clamp(.74rem, 1.8dvh, 1rem); }
+[data-dd-item="info"] .page-head { margin-bottom: clamp(.4rem, 1.6dvh, 1rem); }
+[data-dd-item="info"] .fields { grid-template-columns: 1fr; gap: 0; margin: 0; padding: clamp(.3rem, 1.2dvh, .8rem) 1em; }
+[data-dd-item="info"] .fields .f { display: grid; grid-template-columns: minmax(5.5em, 2fr) 3fr; gap: .8em; align-items: baseline; padding: clamp(.12rem, .65dvh, .4rem) 0; border-bottom: 1px solid var(--line); }
+[data-dd-item="info"] .fields .f:last-child { border-bottom: 0; }
+[data-dd-item="info"] .fields dt { font-size: .78em; }
+[data-dd-item="info"] .fields dd { margin: 0; font-size: 1em; }
+[data-dd-item="info"] .fields dd .tag { font-size: .85em; }
+:is([data-dd-item="info"], [data-dd-item="game_right"]) .view { margin-top: 0; }
+:is([data-dd-item="info"], [data-dd-item="game_right"]) .view + .view { margin-top: 1rem; }
+/* The right column keeps to the viewport: the PGN and the
+   buttons stay where they are, and the messages box takes whatever is left, the same size
+   empty or full. Its rows stand on its floor, newest last; what no longer fits is gone
+   off the top. */
+[data-dd-item="game_right"] { align-self: stretch; position: sticky; top: 0; max-height: calc(100dvh - 6rem); display: flex; flex-direction: column; min-height: 0; }
+[data-dd-item="game_right"] .view, [data-dd-item="game_right"] [data-dd-item="game_buttons"] { flex: 0 0 auto; }
+/* Messages (a thread of the players' verdicts): no heading, no bubbles — small light
+   lines, the sender a faint label before what they said, a faint "messages" until the
+   first one. A line leads to its verdict (the › at its end). */
+.view[data-view="pgn"] { --tail-height: 5.5rem; }   /* the Moves box: the last moves that fit */
+.view[data-view="offers"] { flex: 1 1 0 !important; min-height: 6rem; display: flex; flex-direction: column; margin: 0; }
+.view[data-view="offers"] .records, .view[data-view="offers"] .empty { height: auto; flex: 1 1 auto; min-height: 0; } /* style tail, but filling the column */
+.view[data-view="offers"] .records { border: 1px solid var(--line); border-radius: var(--radius); padding: .45rem .8rem; background: var(--surface); }
+.view[data-view="offers"] .thread { gap: 0; }
+.view[data-view="offers"] .thread li { flex-direction: row; align-items: baseline; gap: .7rem; padding: .2rem 1.2rem .2rem 0; }
+.view[data-view="offers"] .thread li > .thread-meta { align-self: baseline; flex: 0 0 auto; color: var(--muted); font-size: .7rem; letter-spacing: .06em; text-transform: uppercase; }
+.view[data-view="offers"] .thread-meta a { color: inherit; text-decoration: none; }
+.view[data-view="offers"] .thread li > p { align-self: baseline; max-width: none; padding: 0; background: none; color: var(--ink); font-size: .85rem; font-weight: 300; line-height: 1.4; white-space: normal; }
+.view[data-view="offers"] .thread li > a.open { opacity: .45; text-decoration: none; }
+.view[data-view="offers"] .empty { padding: 1.5rem 1rem; color: var(--muted); opacity: .55; font-weight: 300; font-size: .9rem; letter-spacing: .04em; }
+[data-dd-item="game_buttons"] { gap: .6rem; flex-wrap: wrap; margin: 0 0 1rem; min-height: 2.6rem; }
+[data-dd-item="game_buttons"] > .dd-item { min-width: 0; }   /* a button is as wide as it reads: both on one line */
+:is([data-dd-item="info"], [data-dd-item="game_right"]) [data-dd-item="game_buttons"] .view, :is([data-dd-item="info"], [data-dd-item="game_right"]) [data-dd-item="game_buttons"] .view + .view { margin: 0; }
+[data-dd-item="game_buttons"] form { margin: 0; }
+/* The buttons are bare: no card around a form that is only its button, no rule above it. */
+[data-dd-item="game_buttons"] .view.form-view { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; max-width: none; }
+[data-dd-item="game_buttons"] .form .actions { border: 0; margin: 0; padding: 0; }
+/* The side columns are narrow: their headings and the game's name are set smaller than a
+   page's, a long tag wraps, and an empty box says so without the kit's mark. */
+:is([data-dd-item="info"], [data-dd-item="game_right"]) h1 { font-size: 1.5em; }
+[data-dd-item="game_right"] h1 { font-size: 1.5rem; }
+:is([data-dd-item="info"], [data-dd-item="game_right"]) h2 { font-size: 1.1rem; }
+:is([data-dd-item="info"], [data-dd-item="game_right"]) .fields dd, :is([data-dd-item="info"], [data-dd-item="game_right"]) .fields dd * { white-space: normal; overflow-wrap: anywhere; }
+:is([data-dd-item="info"], [data-dd-item="game_right"]) .empty-mark { display: none; }
+/* Resign asks twice: the form is shown closed (collapsed), a Resign button that opens the
+   one that resigns. Accept Draw, when the other side has offered, is the urgent one. */
+.view[data-view="resign"] details.form-collapsed { display: flex; gap: .6rem; align-items: center; }
+.view[data-view="resign"] summary.btn { color: #c62828; border-color: #c62828; background: transparent; }
+.view[data-view="resign"] details[open] > summary.btn { opacity: .6; }
+.view[data-view="resign"] button[type="submit"], .view[data-view="accept"] button[type="submit"] { background: #c62828; border-color: #c62828; color: #fff; }
+@media (max-width: 1100px) {
+  /* between a phone and a wide screen: the right column goes below the details and the board */
+  [data-dd-item="game_layout"] { flex-wrap: wrap; }
+  [data-dd-item="game_right"] { flex: 1 1 100%; max-width: none; position: static; max-height: none; }
+}
+@media (max-width: 760px) {
+  [data-dd-item="game_right"] { position: static; max-height: none; display: block; }
+  .view[data-view="offers"] { display: block; min-height: 0; }
+  .view[data-view="offers"] .records, .view[data-view="offers"] .empty { height: 10rem; flex: none; }
+  [data-dd-item="game_centre"] .grid-view .grid, [data-dd-item="game_centre"] [data-view="clocks"], [data-dd-item="game_centre"] .grid-status { max-width: 100%; }
+  [data-dd-item="info"] { position: static; max-height: none; overflow: visible; font-size: 1rem; }
+}
