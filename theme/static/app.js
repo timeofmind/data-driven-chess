@@ -253,12 +253,14 @@
     document.addEventListener("dd:view-changed", function (e) { if (e.detail && e.detail.view === "game") changed(); });
 
     var danger = {}; // while a king is lifted: the squares it must not go to
-    board.on("dragstart", function (ev) {
+    // lift: a piece picked up — by dragging it, or by clicking it — shows
+    // where it may go.
+    function lift(row, cellEl) {
       clear();
       danger = {};
-      var pos = position(board), pc = pos[ev.row.value("square")];
-      if (!pc) return;
-      ev.cell.el.classList.add("from");
+      var pos = position(board), pc = pos[row.value("square")];
+      if (!pc) return null;
+      if (cellEl) cellEl.classList.add("from");
       if (pc.kind === "king") danger = attacked(other(pc.colour), pos, pc.square);
       moves(pc, pos).forEach(function (s) {
         var c = board.cell(s);
@@ -266,7 +268,9 @@
         c.el.classList.add(pos[s] || s === epSquare() ? "capture" : "legal");
         if (danger[s]) c.el.classList.add("unsafe");
       });
-    });
+      return pc;
+    }
+    board.on("dragstart", function (ev) { picked = null; lift(ev.row, ev.cell.el); });
     // A king onto an attacked square: no drop cursor, and the drop is refused
     // here, so nothing is posted.
     board.on("dragover", function (ev) { if (danger[ev.cell.key]) ev.cancel(); });
@@ -277,6 +281,39 @@
       setTimeout(checks, 2500);
     });
     board.on("dragend", function () { clear(); danger = {}; });
+
+    // Click to move, beside the drag: a click on one of the viewer's pieces
+    // picks it (again: puts it down; another piece of its colour: that one
+    // instead), and a click on any other square — empty, or a piece of the
+    // other colour — tries to move it there, exactly as a drop does: the
+    // model decides, and the board's status line says why when it refuses.
+    var picked = null; // {id, colour, square}
+    function drop() { picked = null; clear(); danger = {}; }
+    board.el.addEventListener("click", function (e) {
+      if (!board.canMove() || board.busy || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      var cellEl = e.target.closest ? e.target.closest("[data-cell]") : null;
+      if (!cellEl || !board.el.contains(cellEl)) return;
+      var itemEl = e.target.closest("[data-dd-record]"), row = itemEl ? board.row(itemEl) : null;
+      if (itemEl) e.preventDefault(); // a piece is a link to this page: a click is a pick, not a visit
+      var key = cellEl.getAttribute("data-cell");
+      if (picked && key === picked.square) { drop(); return; }
+      if (row && row.draggable && (!picked || row.value("colour") === picked.colour)) {
+        var pc = lift(row, cellEl);
+        picked = pc ? { id: row.id, colour: pc.colour, square: pc.square } : null;
+        return;
+      }
+      if (!picked) return;
+      var mover = board.row(picked.id), unsafe = danger[key];
+      drop();
+      if (!mover) return;
+      if (unsafe) {
+        say("The king can't move to " + key + ": that square is attacked.");
+        setTimeout(checks, 2500);
+        return;
+      }
+      board.move(mover, key).catch(function () {});
+    });
+    board.on("change", function () { picked = null; });
 
     // The draw button and Resign are forms, and a form is never live by
     // itself: when a verdict is pushed (the other side offers a draw, or

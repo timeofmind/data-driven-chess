@@ -24,7 +24,7 @@ sides of from this browser — against yourself, or someone beside you without a
 account of their own — with a time control. The board appears with the pieces in
 their starting squares.
 
-**Moving.** Drag one of your pieces to a square. The move is accepted or refused on the
+**Moving.** Drag one of your pieces to a square — or click the piece, then click the square: the piece you last clicked is the one picked (click it again to put it down), and a click on any other square tries the move. The move is accepted or refused on the
 spot, with the reason: *it's not your turn*, *a knight moves two squares one way and one
 the other*, *a rook moves along a rank or file, over empty squares*, *one of your own
 pieces is there*. A piece you drop on an opponent's piece takes it; taken pieces are
